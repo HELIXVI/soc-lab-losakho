@@ -1,0 +1,10 @@
+# Fichier secrets - NE JAMAIS commit
+.env
+
+# Fichiers système
+.DS_Store
+*.log
+__pycache__/
+
+# Dossiers Docker générés
+volumes/

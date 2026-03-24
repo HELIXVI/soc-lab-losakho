@@ -1,0 +1,79 @@
+services:
+
+  # Grafana - Tableaux de bord
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards
+    networks:
+      - soc-frontend
+      - soc-backend
+
+  # Cassandra - Base de données pour TheHive
+  cassandra:
+    image: cassandra:4.1
+    container_name: cassandra
+    restart: unless-stopped
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    networks:
+      - soc-backend
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+
+  # TheHive - Gestion des incidents
+  thehive:
+    image: strangebee/thehive:5.2
+    container_name: thehive
+    restart: unless-stopped
+    ports:
+      - "${THEHIVE_PORT}:9000"
+    environment:
+      - TH_SECRET=${THEHIVE_SECRET}
+    volumes:
+      - thehive_data:/opt/thehive/data
+      - ./thehive/config:/etc/thehive
+    networks:
+      - soc-frontend
+      - soc-backend
+    depends_on:
+      cassandra:
+        condition: service_healthy
+
+  # Suricata - IDS réseau
+  suricata:
+    image: jasonish/suricata:latest
+    container_name: suricata
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    volumes:
+      - suricata_logs:/var/log/suricata
+      - ./suricata/rules:/etc/suricata/rules
+    command: -i ens33 --init-errors-fatal
+
+volumes:
+  grafana_data:
+  thehive_data:
+  cassandra_data:
+  suricata_logs:
+
+networks:
+  soc-frontend:
+    driver: bridge
+  soc-backend:
+    driver: bridge

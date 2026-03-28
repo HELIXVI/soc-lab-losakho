@@ -64,7 +64,17 @@ services:
     volumes:
       - suricata_logs:/var/log/suricata
       - ./suricata/rules:/etc/suricata/rules
-    command: -i ens33 --init-errors-fatal
+    command: -i ens33 -S /etc/suricata/rules/emerging-web_specific_apps.rules --init-errors-fatal
+# DVWA - Application web vulnérable pour les tests
+  dvwa:
+    image: vulnerables/web-dvwa
+    container_name: dvwa
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    networks:
+      - soc-frontend
+      - soc-backend
 
 volumes:
   grafana_data:
